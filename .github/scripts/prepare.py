@@ -55,7 +55,7 @@ struct ContentView: View {
                     let result = backboard_respring()
                     respringStatus = result == 0
                         ? "已发送 SpringBoard 注销请求"
-                        : "注销失败（错误码：\\(result)）。当前安装环境可能没有结束 SpringBoard 进程的权限。"
+                        : "注销失败（错误码：\(result)）。当前安装环境可能没有结束 SpringBoard 进程的权限。"
                 }
                 Button("取消", role: .cancel) { }
             } message: {

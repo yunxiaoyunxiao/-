@@ -1,0 +1,61 @@
+name: Build 隐藏白条 IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout customization
+        uses: actions/checkout@v4
+
+      - name: Fetch pinned MDC0 source
+        run: |
+          git clone https://github.com/34306/mdc0.git upstream
+          cd upstream
+          git checkout 4468506ed3fd2cf1114708d2112bdcf0245269eb
+
+      - name: Apply Chinese localization and Respring feature
+        run: |
+          python3 .github/scripts/prepare.py "$GITHUB_WORKSPACE/upstream"
+
+      - name: Resolve Swift packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project upstream/mdc0.xcodeproj \
+            -scheme mdc0
+
+      - name: Build unsigned iOS archive
+        run: |
+          xcodebuild \
+            -project upstream/mdc0.xcodeproj \
+            -scheme mdc0 \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$GITHUB_WORKSPACE/build/隐藏白条.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            INFOPLIST_KEY_CFBundleDisplayName='隐藏白条' \
+            archive
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/ipa/Payload"
+          cp -R "$GITHUB_WORKSPACE/build/隐藏白条.xcarchive/Products/Applications/mdc0.app" "$GITHUB_WORKSPACE/ipa/Payload/隐藏白条.app"
+          cd "$GITHUB_WORKSPACE/ipa"
+          /usr/bin/zip -qry "$GITHUB_WORKSPACE/隐藏白条-unsigned.ipa" Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 隐藏白条-IPA
+          path: 隐藏白条-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14

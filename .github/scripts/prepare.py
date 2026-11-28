@@ -1,72 +1,114 @@
 #!/usr/bin/env python3
+"""Prepare a minimal Chinese MDC0 build with only two actions."""
 from pathlib import Path
 import sys
 
 root = Path(sys.argv[1])
-def replace_file(rel, pairs):
-    p = root / rel
-    s = p.read_text(encoding="utf-8")
-    for old, new in pairs:
-        if old not in s:
-            print(f"WARNING: expected text not found in {rel}: {old}")
-        s = s.replace(old, new)
-    p.write_text(s, encoding="utf-8")
+content_view = r'''import SwiftUI
 
-replace_file("mdc0/Modules/HideHomeBarView.swift", [
-    ("@State private var homeBarStatus: String = \"\"", "@State private var homeBarStatus: String = \"\"\n    @State private var showRespringConfirmation = false"),
-    ('Button("Apply")', 'Button("应用")'),
-    ('? "Success" : "Failed"', '? "成功" : "失败"'),
-    ('title: "Hide Home Bar"', 'title: "隐藏白条"'),
-    ('            Spacer()\n            ActionStatusCircle(status: homeBarStatus)', '''            Button {
-                showRespringConfirmation = true
-            } label: {
-                Label("注销桌面", systemImage: "arrow.clockwise.circle")
-            }
-            .buttonStyle(.bordered)
+struct ContentView: View {
+    @State private var homeBarStatus = "等待操作"
+    @State private var respringStatus = ""
+    @State private var isShowingRespringConfirm = false
 
-            Spacer(minLength: 4)
-            ActionStatusCircle(status: homeBarStatus)'''),
-    ('''        .foregroundColor(.primary)
-    }
-}''', '''        .foregroundColor(.primary)
-        .confirmationDialog("确认注销桌面？", isPresented: $showRespringConfirmation, titleVisibility: .visible) {
-            Button("立即注销桌面", role: .destructive) {
-                if let url = URL(string: "respring://") {
-                    if UIApplication.shared.canOpenURL(url) {
-                        UIApplication.shared.open(url, options: [:], completionHandler: nil)
-                    } else {
-                        fetchAndOpenRespringAssetFromGitHub()
-                    }
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 24) {
+                Button {
+                    let path = "/System/Library/PrivateFrameworks/MaterialKit.framework/Assets.car"
+                    homeBarStatus = execFile(path) ? "执行完成" : "执行失败"
+                } label: {
+                    Label("隐藏白条", systemImage: "arrow.down.to.line.compact")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
                 }
+                .buttonStyle(.borderedProminent)
+
+                Text(homeBarStatus)
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+
+                Button {
+                    isShowingRespringConfirm = true
+                } label: {
+                    Label("注销", systemImage: "arrow.clockwise.circle")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                }
+                .buttonStyle(.bordered)
+
+                if !respringStatus.isEmpty {
+                    Text(respringStatus)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+
+                Spacer()
             }
-            Button("取消", role: .cancel) { }
-        } message: {
-            Text("将重新加载桌面进程，不会重启整台设备。")
+            .padding(24)
+            .navigationTitle("隐藏白条")
+            .confirmationDialog("确认注销桌面？", isPresented: $isShowingRespringConfirm, titleVisibility: .visible) {
+                Button("立即注销", role: .destructive) {
+                    let result = backboard_respring()
+                    respringStatus = result == 0
+                        ? "已发送 SpringBoard 注销请求"
+                        : "注销失败（错误码：\\(result)）。当前安装环境可能没有结束 SpringBoard 进程的权限。"
+                }
+                Button("取消", role: .cancel) { }
+            } message: {
+                Text("重新加载 SpringBoard，不会重启整台设备。")
+            }
         }
+        .navigationViewStyle(.stack)
+        .preferredColorScheme(.dark)
     }
-}''')
-])
+}
+'''
+(root / "mdc0/ContentView.swift").write_text(content_view, encoding="utf-8")
 
-replace_file("mdc0/ContentView.swift", [
-    ('ModuleCard(title: "Hide Dock"', 'ModuleCard(title: "隐藏 Dock"'),
-    ('ModuleCard(title: "Transparent Noti & Media Player"', 'ModuleCard(title: "透明通知与媒体播放器"'),
-    ('ModuleCard(title: "Hide Home Bar"', 'ModuleCard(title: "隐藏白条"'),
-    ('ModuleCard(title: "Hide LS Flash & Camera"', 'ModuleCard(title: "隐藏锁屏手电筒与相机"'),
-    ('ModuleCard(title: "Remove App Switcher Blur"', 'ModuleCard(title: "移除多任务切换模糊"'),
-    ('ModuleCard(title: "Disable Camera Shutter Sound"', 'ModuleCard(title: "关闭相机快门声"'),
-    ('ModuleCard(title: "Remove Passcode Theme"', 'ModuleCard(title: "移除密码界面主题"'),
-    ('ModuleCard(title: "Liquid Detection Icon"', 'ModuleCard(title: "液体检测图标"'),
-    ('ModuleCard(title: "Status Bar Override"', 'ModuleCard(title: "状态栏样式覆盖"'),
-    ('ModuleCard(title: "Disable Call Record Notice Sound"', 'ModuleCard(title: "关闭通话录音提示音"'),
-    ('ModuleCard(title: "Status Legend"', 'ModuleCard(title: "状态说明"'),
-    ('ModuleCard(title: "Credits"', 'ModuleCard(title: "致谢"'),
-    ('.navigationTitle("mdc0")', '.navigationTitle("隐藏白条")'),
-    ('Label("Respring", systemImage:', 'Label("注销桌面", systemImage:'),
-    ('Text("New Version Available")', 'Text("发现新版本")'),
-    ('Text("Version \\(githubUpdater.latestVersion ?? \"\") is available. Do you want to download it?")', 'Text("发现版本 \\(githubUpdater.latestVersion ?? \"\")，是否下载更新？")'),
-    ('Text("Download")', 'Text("下载")'),
-    ('Text("Later")', 'Text("稍后")')
-])
+# Keep the original HideHomeBarView source localized as well, even though the
+# simplified root view directly invokes its existing C exploit entry point.
+home = root / "mdc0/Modules/HideHomeBarView.swift"
+if home.exists():
+    home.write_text(home.read_text(encoding="utf-8").replace('Button("Apply")', 'Button("应用")').replace('"Success" : "Failed"', '"成功" : "失败"').replace('title: "Hide Home Bar"', 'title: "隐藏白条"'), encoding="utf-8")
 
-# App display name is supplied by the CI build setting, not by the upstream project.
-print("Prepared Chinese localization and the independent in-card Respring confirmation.")
+# The original project declares this bridge but never implemented it.
+# Add an in-process helper: spawn the iOS killall utility and return its real
+# exit result. No URL scheme, downloaded payload, or companion app is used.
+poc = root / "mdc0/poc.c"
+src = poc.read_text(encoding="utf-8")
+if "int backboard_respring(void)" not in src:
+    src += r'''
+
+#include <errno.h>
+#include <spawn.h>
+#include <sys/wait.h>
+
+extern char **environ;
+
+int backboard_respring(void) {
+    pid_t child = 0;
+    char *argv[] = {"killall", "-TERM", "SpringBoard", NULL};
+    int spawn_error = posix_spawn(&child, "/usr/bin/killall", NULL, NULL, argv, environ);
+    if (spawn_error != 0) return spawn_error;
+
+    int status = 0;
+    if (waitpid(child, &status, 0) < 0) return errno;
+    if (WIFEXITED(status) && WEXITSTATUS(status) == 0) return 0;
+    if (WIFEXITED(status)) return WEXITSTATUS(status) == 0 ? 0 : EPERM;
+    return ECHILD;
+}
+'''
+    poc.write_text(src, encoding="utf-8")
+
+# Fail the build if any legacy module menu or external respring fallback remains
+view = (root / "mdc0/ContentView.swift").read_text(encoding="utf-8")
+assert view.count('Label("隐藏白条"') == 1
+assert view.count('Label("注销"') == 1
+assert "ModuleCard" not in view and "GitHubUpdater" not in view
+assert "respring://" not in view and "fetchAndOpenRespringAssetFromGitHub" not in view
+assert "int backboard_respring(void)" in poc.read_text(encoding="utf-8")
+print("Validated: exactly two root actions; no legacy module menu or external Respring dependency.")

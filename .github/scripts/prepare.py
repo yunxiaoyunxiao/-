@@ -55,7 +55,7 @@ struct ContentView: View {
                     let result = backboard_respring()
                     respringStatus = result == 0
                         ? "已启动注销组件"
-                        : "注销组件启动失败（错误码：\\(result)）"
+                        : "注销组件启动失败（错误码：\(result)）"
                 }
                 Button("取消", role: .cancel) { }
             } message: {

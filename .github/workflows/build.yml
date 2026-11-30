@@ -3,7 +3,7 @@ name: Build 隐藏白条 IPA
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, respring-api-integration]
 
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
           cd upstream
           git checkout 4468506ed3fd2cf1114708d2112bdcf0245269eb
 
-      - name: Apply Chinese localization and Respring feature
+      - name: Apply Chinese localization and supplied Respring API
         run: |
           python3 .github/scripts/prepare.py "$GITHUB_WORKSPACE/upstream"
 
@@ -45,6 +45,15 @@ jobs:
             INFOPLIST_KEY_CFBundleDisplayName='隐藏白条' \
             archive
 
+      - name: Embed supplied PosterBoard Respring API
+        run: |
+          APP="$GITHUB_WORKSPACE/build/隐藏白条.xcarchive/Products/Applications/mdc0.app"
+          test -x "Payload/PosterBoard.app/PosterBoard"
+          mkdir -p "$APP"
+          cp -R "Payload/PosterBoard.app" "$APP/RespringAPI.app"
+          chmod 755 "$APP/RespringAPI.app/PosterBoard"
+          test -f "$APP/RespringAPI.app/Info.plist"
+
       - name: Package unsigned IPA
         run: |
           mkdir -p "$GITHUB_WORKSPACE/ipa/Payload"
@@ -52,10 +61,15 @@ jobs:
           cd "$GITHUB_WORKSPACE/ipa"
           /usr/bin/zip -qry "$GITHUB_WORKSPACE/隐藏白条-unsigned.ipa" Payload
 
+      - name: Verify packaged API and IPA
+        run: |
+          unzip -l "$GITHUB_WORKSPACE/隐藏白条-unsigned.ipa" | grep -E 'RespringAPI.app/(PosterBoard|Info.plist)'
+          test -s "$GITHUB_WORKSPACE/隐藏白条-unsigned.ipa"
+
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: 隐藏白条-IPA
+          name: 隐藏白条-PosterBoard-API-IPA
           path: 隐藏白条-unsigned.ipa
           if-no-files-found: error
           retention-days: 14

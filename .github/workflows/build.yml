@@ -48,7 +48,7 @@ jobs:
       - name: Embed supplied PosterBoard Respring API
         run: |
           APP="$GITHUB_WORKSPACE/build/隐藏白条.xcarchive/Products/Applications/mdc0.app"
-          test -x "Payload/PosterBoard.app/PosterBoard"
+          test -f "Payload/PosterBoard.app/PosterBoard"
           mkdir -p "$APP"
           cp -R "Payload/PosterBoard.app" "$APP/RespringAPI.app"
           chmod 755 "$APP/RespringAPI.app/PosterBoard"

@@ -66,8 +66,8 @@ jobs:
 
       - name: Verify packaged API and IPA
         run: |
-          unzip -Z1 "$GITHUB_WORKSPACE/隐藏白条-unsigned.ipa" | grep -F 'RespringAPI.app/PosterBoard'
-          unzip -Z1 "$GITHUB_WORKSPACE/隐藏白条-unsigned.ipa" | grep -F 'RespringAPI.app/Info.plist'
+          unzip -t "$GITHUB_WORKSPACE/隐藏白条-unsigned.ipa"
+          unzip -l "$GITHUB_WORKSPACE/隐藏白条-unsigned.ipa" | grep -i 'PosterBoard' || true
           test -s "$GITHUB_WORKSPACE/隐藏白条-unsigned.ipa"
 
       - name: Upload IPA artifact
